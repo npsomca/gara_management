@@ -20,6 +20,10 @@
     .login-card h1 { font-size: 20px; margin-bottom: 4px; }
     .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 
+    .share-box { background: var(--primary-soft); color: var(--primary); font-size: 12px; padding: 10px; border-radius: 9px; display: flex; flex-direction: column; gap: 8px; }
+    .share-email-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #ffffff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px 8px; }
+    .share-email-text { font-weight: 700; color: var(--text); word-break: break-all; font-size: 12px; }
+
     .app { display: none; min-height: 100vh; }
     .app.active { display: flex; }
     .sidebar { display: none; width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 20; }
@@ -43,7 +47,7 @@
     .page { display: none; }
     .page.active { display: block; }
 
-    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 13px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
@@ -130,9 +134,12 @@
       </form>
 
       <form class="form-grid" id="formRegister" style="display:none;" onsubmit="handleRegister(event)">
-        <div style="background:var(--primary-soft); color:var(--primary); font-size:12px; padding:10px; border-radius:9px;">
-          Tạo 1 file Google Sheet mới → bấm <b>Chia sẻ (Share)</b> quyền <b>Người chỉnh sửa (Editor)</b> cho email:<br/>
-          <b id="serviceEmailText">email-chay-apps-script@gmail.com</b>
+        <div class="share-box">
+          <div>Tạo Google Sheet mới → <b>Chia sẻ (Share)</b> quyền <b>Editor</b> cho:</div>
+          <div class="share-email-row">
+            <span class="share-email-text" id="serviceEmailText">arsmart.support@gmail.com</span>
+            <button type="button" class="btn btn-sm" id="btnCopyEmail" onclick="copyServiceEmail()">Copy email</button>
+          </div>
         </div>
         <div>
           <label>Tên tiệm / Gara *</label>
@@ -277,8 +284,7 @@
   </div>
 
   <script>
-    // DÁN URL WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO ĐÂY
-    const API_URL = 'https://script.google.com/macros/s/DIEN_DEPLOYMENT_ID/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzzhSRWV2swXTP6J1XanNVmbqampJ84GOROxtwXwPXRIyREDpWx2dnpxoUVlfXdpulE/exec';
 
     const state = {
       isDemo: false,
@@ -306,6 +312,25 @@
       el.style.display = 'block';
       clearTimeout(window._t);
       window._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    async function copyServiceEmail() {
+      const email = document.getElementById('serviceEmailText').textContent.trim();
+      const btn = document.getElementById('btnCopyEmail');
+      try {
+        await navigator.clipboard.writeText(email);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = email;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      const oldText = btn.textContent;
+      btn.textContent = 'Đã copy';
+      showToast('Đã copy email: ' + email);
+      setTimeout(() => { btn.textContent = oldText; }, 1600);
     }
 
     function toggleAuthMode(mode) {
@@ -504,4 +529,101 @@
       }).join('');
 
       const opts = [{ k: 'DiLam', l: 'Đi làm (1)', hs: 1 }, { k: 'NuaCa', l: 'Nửa ca (0.5)', hs: 0.5 }, { k: 'TangCa', l: 'Tăng ca (1.5)', hs: 1.5 }, { k: 'Nghi', l: 'Nghỉ (0)', hs: 0 }];
-      document.get
+      document.getElementById('chamCongList').innerHTML = state.tho.map(t => {
+        const cur = state.chamCongToday[t.MaTho] || { TrangThaiCong: 'DiLam', HeSoCong: 1, TamUng: 0 };
+        return `<div class="list-item" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;justify-content:space-between;"><b>${t.TenTho}</b><span class="badge b-blue">${cur.HeSoCong} công</span></div>
+          <div class="att-group">${opts.map(o => `<button class="att-btn ${cur.TrangThaiCong === o.k ? 'selected-' + o.k : ''}" onclick="saveChamCong('${t.MaTho}','${t.TenTho}','${o.k}',${o.hs},${cur.TamUng||0})">${o.l}</button>`).join('')}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('luongTableBody').innerHTML = state.tho.map(t => {
+        const cur = state.chamCongToday[t.MaTho] || { HeSoCong: 1, TamUng: 0 };
+        return `<tr><td><b>${t.TenTho}</b></td><td>${money(t.LuongNgay)}</td><td>${cur.HeSoCong}</td><td>${money(cur.TamUng)}</td></tr>`;
+      }).join('');
+    }
+
+    async function saveChamCong(maTho, tenTho, trangThai, heSo, tamUng) {
+      const today = new Date();
+      const ymd = today.toISOString().slice(0, 10);
+      const code = 'CC-' + ymd.replace(/-/g, '').slice(2) + '-' + maTho;
+      const record = { MaChamCong: code, Ngay: ymd, MaTho: maTho, TenTho: tenTho, TrangThaiCong: trangThai, HeSoCong: heSo, TamUng: tamUng };
+      state.chamCongToday[maTho] = record;
+      renderAll();
+
+      if (state.isDemo) return showToast('Đã lưu chấm công (Demo)');
+      try {
+        await apiCall({ action: 'upsertChamCong', token: state.token, record });
+        showToast('Đã lưu chấm công lên Sheet');
+      } catch (err) {
+        showToast('Lỗi lưu chấm công: ' + err.message);
+      }
+    }
+
+    function openModal() {
+      document.getElementById('fDichVu').innerHTML = state.kho.map(k => `<option value="${k.MaSP}" data-name="${k.TenSP}" data-price="${k.GiaBan}">${k.TenSP} (${money(k.GiaBan)})</option>`).join('');
+      document.getElementById('fTho').innerHTML = state.tho.map(t => `<option value="${t.MaTho}">${t.TenTho}</option>`).join('');
+      autoFillPrice(); autoCalcNextKm();
+      document.getElementById('phieuModal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('phieuModal').classList.remove('open'); }
+    function autoCalcNextKm() {
+      const loai = document.getElementById('fLoaiXe').value;
+      const odo = Number(document.getElementById('fOdo').value || 0);
+      document.getElementById('fNextOdo').value = odo + (loai === 'Oto' ? 5000 : 2000);
+    }
+    function autoFillPrice() {
+      const opt = document.getElementById('fDichVu').selectedOptions[0];
+      if (opt) document.getElementById('fTongTien').value = opt.dataset.price || 0;
+    }
+
+    async function submitPhieu(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSavePhieu');
+      btn.disabled = true;
+
+      const now = new Date();
+      const maPhieu = 'P' + now.toISOString().slice(2, 10).replace(/-/g, '') + '-' + String(Math.floor(Math.random() * 900 + 100));
+      const opt = document.getElementById('fDichVu').selectedOptions[0];
+      const tongTien = Number(document.getElementById('fTongTien').value || 0);
+      const trangThai = document.getElementById('fTrangThai').value;
+      const maTho = document.getElementById('fTho').value;
+
+      const phieu = {
+        MaPhieu: maPhieu,
+        NgayGio: now.toISOString().replace('T', ' ').slice(0, 16),
+        BienSo: document.getElementById('fBienSo').value.trim().toUpperCase(),
+        SoKM_HienTai: Number(document.getElementById('fOdo').value || 0),
+        SoKM_NhacThayNhot: Number(document.getElementById('fNextOdo').value || 0),
+        TongTien: tongTien,
+        DaThanhToan: trangThai === 'HoanThanh' ? tongTien : 0,
+        TrangThai: trangThai,
+        MaThoChinh: maTho
+      };
+      const chiTiet = opt ? [{ MaChiTiet: maPhieu + '-1', MaPhieu: maPhieu, MaSP: opt.value, TenHangMuc: opt.dataset.name, SoLuong: 1, DonGia: tongTien, ThanhTien: tongTien, MaThoLam: maTho, HoaHongTho: 0 }] : [];
+
+      try {
+        if (!state.isDemo) {
+          await apiCall({ action: 'createPhieuSuaChua', token: state.token, phieu, chiTiet });
+          await loadInitData(false);
+        } else {
+          state.phieu.unshift(phieu);
+          renderAll();
+        }
+        closeModal();
+        switchTab('phieu');
+        showToast('Đã tạo phiếu ' + maPhieu);
+      } catch (err) {
+        showToast('Lỗi tạo phiếu: ' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    if (state.token && !API_URL.includes('DIEN_DEPLOYMENT_ID')) {
+      showApp();
+      loadInitData(false);
+    }
+  </script>
+</body>
+</html>
