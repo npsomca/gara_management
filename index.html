@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoCare Mini — Quản lý Sửa xe & Gara</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --radius: 12px;
+      --sidebar-w: 230px;
+      --bottom-nav-h: 64px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Layout */
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      display: none;
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 700;
+    }
+    .brand-name { font-weight: 700; font-size: 15px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; border: none; background: transparent;
+      color: var(--muted); padding: 11px 12px; border-radius: 10px;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      margin-bottom: 4px; text-align: left;
+    }
+    .nav-btn:hover { background: var(--bg); color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+    .main {
+      flex: 1;
+      width: 100%;
+      padding-bottom: calc(var(--bottom-nav-h) + 24px);
+    }
+
+    /* Topbar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .topbar-sub { font-size: 12px; color: var(--muted); }
+    .search-box {
+      flex: 1; min-width: 180px; max-width: 320px;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px;
+    }
+    .search-box input {
+      border: none; background: transparent; outline: none;
+      width: 100%; font-size: 14px; color: var(--text);
+    }
+
+    .content { padding: 16px; max-width: 1160px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Components */
+    .btn {
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); padding: 8px 14px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { filter: brightness(0.95); background: var(--primary); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; }
+    .chip {
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); padding: 6px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 20px; font-weight: 700; }
+    .kpi-note { font-size: 11px; margin-top: 4px; color: var(--muted); }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+    }
+    .b-blue { background: var(--primary-soft); color: var(--primary); }
+    .b-green { background: var(--success-soft); color: var(--success); }
+    .b-yellow { background: var(--warning-soft); color: var(--warning); }
+    .b-red { background: var(--danger-soft); color: var(--danger); }
+    .b-gray { background: var(--bg); color: var(--muted); }
+
+    /* Tables / Responsive lists */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    .list-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+    }
+    .list-item:last-child { margin-bottom: 0; }
+
+    .plate {
+      font-weight: 700; font-size: 14px;
+      background: #fef9c3; border: 1px solid #fde047;
+      padding: 2px 7px; border-radius: 6px; display: inline-block;
+    }
+
+    /* Chấm công buttons */
+    .att-group { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .att-btn {
+      border: 1px solid var(--border); background: var(--surface);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px;
+      font-weight: 600; cursor: pointer; color: var(--muted);
+    }
+    .att-btn.selected-DiLam { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .att-btn.selected-NuaCa { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+    .att-btn.selected-TangCa { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+    .att-btn.selected-Nghi { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+
+    /* Bottom Nav (Mobile) */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: var(--bottom-nav-h);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      z-index: 25;
+    }
+    .bnav-btn {
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 500; cursor: pointer;
+    }
+    .bnav-btn.active { color: var(--primary); font-weight: 700; }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: 16px; bottom: calc(var(--bottom-nav-h) + 14px);
+      background: var(--primary); color: #fff; border: none;
+      border-radius: 999px; padding: 12px 18px; font-size: 14px; font-weight: 700;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+      cursor: pointer; z-index: 24;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(17, 24, 39, 0.45);
+      z-index: 40; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); width: 100%; max-width: 520px;
+      border-radius: 14px; padding: 20px; max-height: 90vh; overflow-y: auto;
+    }
+    .form-grid { display: grid; gap: 12px; margin-top: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+      border-radius: 9px; font-size: 14px; background: #fff;
+    }
+
+    .grid-2 { display: grid; gap: 14px; }
+
+    @media (min-width: 768px) {
+      .sidebar { display: flex; }
+      .main { margin-left: var(--sidebar-w); padding-bottom: 24px; }
+      .bottom-nav, .fab { display: none; }
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+      .grid-2 { grid-template-columns: 1.2fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">A</div>
+      <div>
+        <div class="brand-name" id="shopNameSide">Gara Minh Phát</div>
+        <div class="brand-sub">Dữ liệu: Google Sheet riêng</div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="dashboard">📊 Tổng quan</button>
+    <button class="nav-btn" data-tab="phieu">🛠️ Phiếu & Nhắc nhớt</button>
+    <button class="nav-btn" data-tab="kho">📦 Kho & Dịch vụ</button>
+    <button class="nav-btn" data-tab="chamcong">👷 Chấm công thợ</button>
+    <div style="margin-top:auto; padding-top:12px; border-top:1px solid var(--border);">
+      <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="openModal()">+ Tạo phiếu mới</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title" id="pageTitle">Tổng quan hôm nay</div>
+        <div class="topbar-sub">Ngày 23/12/2026 • Bản demo kết nối Sheet</div>
+      </div>
+      <div class="search-box">
+        <span>🔍</span>
+        <input id="globalSearch" type="text" placeholder="Tìm biển số, tên khách, nhớt..." oninput="renderAll()" />
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- 1. TỔNG QUAN -->
+      <section class="page active" id="page-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Doanh thu hôm nay</div>
+            <div class="kpi-value" id="kpiRevenue">0đ</div>
+            <div class="kpi-note" id="kpiOrders">0 phiếu</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Xe đang làm / chờ thu</div>
+            <div class="kpi-value" id="kpiActive">0</div>
+            <div class="kpi-note">Cần theo dõi</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Sắp đến hạn thay nhớt</div>
+            <div class="kpi-value" style="color:var(--warning)" id="kpiOilDue">0</div>
+            <div class="kpi-note">Trong 30 ngày tới</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Cảnh báo tồn kho</div>
+            <div class="kpi-value" style="color:var(--danger)" id="kpiLowStock">0</div>
+            <div class="kpi-note">Dưới mức tối thiểu</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">
+              <span>🔔 Khách sắp đến hạn thay nhớt</span>
+              <span class="badge b-yellow">Nhắc Zalo nhanh</span>
+            </div>
+            <div id="oilDueList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>🛠️ Phiếu gần đây</span>
+              <button class="btn btn-sm" onclick="switchTab('phieu')">Xem tất cả</button>
+            </div>
+            <div id="recentOrders"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PHIẾU SỬA CHỮA -->
+      <section class="page" id="page-phieu">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div class="chips" style="margin:0;">
+            <button class="chip active" data-pfilter="All" onclick="setPhieuFilter('All', this)">Tất cả</button>
+            <button class="chip" data-pfilter="DangLam" onclick="setPhieuFilter('DangLam', this)">Đang làm</button>
+            <button class="chip" data-pfilter="HoanThanh" onclick="setPhieuFilter('HoanThanh', this)">Hoàn thành</button>
+            <button class="chip" data-pfilter="GhiNo" onclick="setPhieuFilter('GhiNo', this)">Ghi nợ</button>
+          </div>
+          <button class="btn btn-primary" onclick="openModal()">+ Tạo phiếu sửa chữa</button>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã phiếu</th>
+                  <th>Biển số & Loại xe</th>
+                  <th>ODO / Nhắc nhớt</th>
+                  <th>Tổng tiền</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="phieuTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. KHO & DỊCH VỤ -->
+      <section class="page" id="page-kho">
+        <div class="chips">
+          <button class="chip active" onclick="setKhoFilter('All', this)">Tất cả</button>
+          <button class="chip" onclick="setKhoFilter('Nhot', this)">Nhớt</button>
+          <button class="chip" onclick="setKhoFilter('PhuTung', this)">Phụ tùng</button>
+          <button class="chip" onclick="setKhoFilter('DichVu', this)">Dịch vụ</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã SP</th>
+                  <th>Tên hàng / Dịch vụ</th>
+                  <th>Loại</th>
+                  <th>Giá bán</th>
+                  <th>Tồn kho</th>
+                  <th>Nhập nhanh</th>
+                </tr>
+              </thead>
+              <tbody id="khoTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. CHẤM CÔNG THỢ -->
+      <section class="page" id="page-chamcong">
+        <div class="card">
+          <div class="card-title">
+            <span>👷 Chấm công nhanh — 23/12/2026</span>
+            <span class="badge b-blue">Tự lưu local</span>
+          </div>
+          <div id="chamCongList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>💰 Tổng hợp lương dự kiến (trong tháng)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Thợ</th>
+                  <th>Lương/ngày</th>
+                  <th>Công hôm nay</th>
+                  <th>Tạm ứng</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody id="luongTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="bnav-btn active" data-tab="dashboard"><span>📊</span>Tổng quan</button>
+    <button class="bnav-btn" data-tab="phieu"><span>🛠️</span>Phiếu</button>
+    <button class="bnav-btn" data-tab="kho"><span>📦</span>Kho</button>
+    <button class="bnav-btn" data-tab="chamcong"><span>👷</span>Chấm công</button>
+  </nav>
+  <button class="fab" onclick="openModal()">+ Phiếu</button>
+</div>
+
+<!-- Modal Tạo phiếu -->
+<div class="modal-backdrop" id="phieuModal">
+  <div class="modal">
+    <div class="card-title" style="margin-bottom:4px;">
+      <span>Tạo phiếu sửa chữa / Thay nhớt</span>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted);">Tự động tính mốc nhắc thay nhớt: Xe máy +2.000 km | Ô tô +5.000 km</p>
+
+    <form class="form-grid" onsubmit="createPhieu(event)">
+      <div class="form-row">
+        <div>
+          <label>Biển số xe *</label>
+          <input id="fBienSo" required placeholder="VD: 59-X3 99887" />
+        </div>
+        <div>
+          <label>Loại xe</label>
+          <select id="fLoaiXe" onchange="autoCalcNextKm()">
+            <option value="XeMay">Xe máy</option>
+            <option value="Oto">Ô tô</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Số KM hiện tại (ODO)</label>
+          <input id="fOdo" type="number" value="15000" oninput="autoCalcNextKm()" />
+        </div>
+        <div>
+          <label>Mốc nhắc thay nhớt (KM)</label>
+          <input id="fNextOdo" type="number" value="17000" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Hạng mục chính</label>
+          <select id="fDichVu" onchange="autoFillPrice()"></select>
+        </div>
+        <div>
+          <label>Tổng tiền (VNĐ)</label>
+          <input id="fTongTien" type="number" value="135000" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Thợ phụ trách</label>
+          <select id="fTho"></select>
+        </div>
+        <div>
+          <label>Trạng thái</label>
+          <select id="fTrangThai">
+            <option value="DangLam">Đang làm</option>
+            <option value="HoanThanh">Hoàn thành</option>
+            <option value="GhiNo">Ghi nợ</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+        <button type="button" class="btn" onclick="closeModal()">Hủy</button>
+        <button type="submit" class="btn btn-primary">Lưu phiếu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Dữ liệu mẫu khớp chuẩn cột Google Sheet
+  const state = {
+    phieuFilter: 'All',
+    khoFilter: 'All',
+    phieu: [
+      { MaPhieu: 'P2612-001', BienSo: '59-X3 12345', LoaiXe: 'XeMay', TenKhach: 'Nguyễn Văn An', SDT: '0901234567', SoKM_HienTai: 18500, SoKM_NhacThayNhot: 20500, Ngay_NhacThayNhot: '2027-01-05', TongTien: 285000, TrangThai: 'HoanThanh', MaTho: 'THO01' },
+      { MaPhieu: 'P2612-002', BienSo: '51H-678.90', LoaiXe: 'Oto', TenKhach: 'Trần Thị Bích', SDT: '0987654321', SoKM_HienTai: 35000, SoKM_NhacThayNhot: 40000, Ngay_NhacThayNhot: '2027-01-12', TongTien: 1000000, TrangThai: 'DangLam', MaTho: 'THO02' },
+      { MaPhieu: 'P2612-003', BienSo: '59-G1 44556', LoaiXe: 'XeMay', TenKhach: 'Lê Hoàng Nam', SDT: '0912345000', SoKM_HienTai: 12000, SoKM_NhacThayNhot: 14000, Ngay_NhacThayNhot: '2026-12-28', TongTien: 150000, TrangThai: 'GhiNo', MaTho: 'THO01' }
+    ],
+    kho: [
+      { MaSP: 'NHOT01', TenSP: 'Motul Scooter Expert LE 0.8L', Loai: 'Nhot', GiaBan: 135000, TonKho: 4, MucTonToiThieu: 5 },
+      { MaSP: 'NHOT02', TenSP: 'Castrol Magnatec 5W-30 (4L)', Loai: 'Nhot', GiaBan: 850000, TonKho: 8, MucTonToiThieu: 2 },
+      { MaSP: 'PT01', TenSP: 'Lọc nhớt Toyota Vios', Loai: 'PhuTung', GiaBan: 150000, TonKho: 2, MucTonToiThieu: 3 },
+      { MaSP: 'DV01', TenSP: 'Vệ sinh nồi xe tay ga', Loai: 'DichVu', GiaBan: 150000, TonKho: 999, MucTonToiThieu: 0 }
+    ],
+    tho: [
+      { MaTho: 'THO01', TenTho: 'Lê Minh Tuấn', LuongNgay: 350000, TrangThaiCong: 'DiLam', HeSoCong: 1, TamUng: 0, GhiChu: '' },
+      { MaTho: 'THO02', TenTho: 'Phạm Quốc Huy', LuongNgay: 400000, TrangThaiCong: 'NuaCa', HeSoCong: 0.5, TamUng: 200000, GhiChu: 'Nghỉ chiều' }
+    ]
+  };
+
+  const money = n => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+  const statusMap = {
+    DangLam: { text: 'Đang làm', cls: 'b-blue' },
+    HoanThanh: { text: 'Hoàn thành', cls: 'b-green' },
+    GhiNo: { text: 'Ghi nợ', cls: 'b-red' }
+  };
+  const titles = {
+    dashboard: 'Tổng quan hôm nay',
+    phieu: 'Phiếu sửa chữa & Nhắc nhớt',
+    kho: 'Kho nhớt, Phụ tùng & Dịch vụ',
+    chamcong: 'Chấm công & Tạm ứng thợ'
+  };
+
+  function switchTab(tab) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + tab).classList.add('active');
+    document.querySelectorAll('[data-tab]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.getElementById('pageTitle').textContent = titles[tab];
+  }
+
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  function setPhieuFilter(val, el) {
+    state.phieuFilter = val;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderPhieu();
+  }
+
+  function setKhoFilter(val, el) {
+    state.khoFilter = val;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderKho();
+  }
+
+  function getSearch() {
+    return document.getElementById('globalSearch').value.trim().toLowerCase();
+  }
+
+  function renderDashboard() {
+    const rev = state.phieu.reduce((s, p) => s + (p.TrangThai !== 'GhiNo' ? p.TongTien : 0), 0);
+    const active = state.phieu.filter(p => p.TrangThai === 'DangLam').length;
+    const lowStock = state.kho.filter(k => k.Loai !== 'DichVu' && k.TonKho <= k.MucTonToiThieu).length;
+
+    document.getElementById('kpiRevenue').textContent = money(rev);
+    document.getElementById('kpiOrders').textContent = state.phieu.length + ' phiếu trong ngày';
+    document.getElementById('kpiActive').textContent = active;
+    document.getElementById('kpiOilDue').textContent = state.phieu.length;
+    document.getElementById('kpiLowStock').textContent = lowStock;
+
+    document.getElementById('oilDueList').innerHTML = state.phieu.map(p => `
+      <div class="list-item">
+        <div>
+          <span class="plate">${p.BienSo}</span>
+          <span class="badge b-gray" style="margin-left:4px;">${p.LoaiXe === 'Oto' ? 'Ô tô' : 'Xe máy'}</span>
+          <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+            ${p.TenKhach} • Mốc: <b>${p.SoKM_NhacThayNhot.toLocaleString('vi-VN')} km</b> (${p.Ngay_NhacThayNhot})
+          </div>
+        </div>
+        <a class="btn btn-sm" style="text-decoration:none; color:var(--primary);" href="tel:${p.SDT}">Gọi</a>
+      </div>
+    `).join('');
+
+    document.getElementById('recentOrders').innerHTML = state.phieu.slice(0, 4).map(p => {
+      const st = statusMap[p.TrangThai];
+      return `
+        <div class="list-item">
+          <div>
+            <div style="font-weight:700; font-size:13px;">${p.MaPhieu} — ${p.BienSo}</div>
+            <div style="font-size:12px; color:var(--muted);">${money(p.TongTien)}</div>
+          </div>
+          <span class="badge ${st.cls}">${st.text}</span>
+        </div>`;
+    }).join('');
+  }
+
+  function renderPhieu() {
+    const q = getSearch();
+    const list = state.phieu.filter(p => {
+      const matchF = state.phieuFilter === 'All' || p.TrangThai === state.phieuFilter;
+      const matchQ = !q || p.BienSo.toLowerCase().includes(q) || p.TenKhach.toLowerCase().includes(q) || p.MaPhieu.toLowerCase().includes(q);
+      return matchF && matchQ;
+    });
+
+    document.getElementById('phieuTableBody').innerHTML = list.map(p => {
+      const st = statusMap[p.TrangThai];
+      return `
+        <tr>
+          <td><b>${p.MaPhieu}</b></td>
+          <td><span class="plate">${p.BienSo}</span><div style="font-size:11px;color:var(--muted);margin-top:2px;">${p.LoaiXe === 'Oto' ? 'Ô tô' : 'Xe máy'} • ${p.TenKhach}</div></td>
+          <td>${p.SoKM_HienTai.toLocaleString('vi-VN')} km<div style="font-size:11px;color:var(--warning);">Nhắc: ${p.SoKM_NhacThayNhot.toLocaleString('vi-VN')} km</div></td>
+          <td><b>${money(p.TongTien)}</b></td>
+          <td><span class="badge ${st.cls}">${st.text}</span></td>
+          <td>
+            ${p.TrangThai !== 'HoanThanh'
+              ? `<button class="btn btn-sm" onclick="markDone('${p.MaPhieu}')">Thu tiền</button>`
+              : `<span style="font-size:12px;color:var(--muted);">Đã xong</span>`}
+          </td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">Không có phiếu phù hợp.</td></tr>`;
+  }
+
+  function markDone(ma) {
+    const p = state.phieu.find(x => x.MaPhieu === ma);
+    if (p) p.TrangThai = 'HoanThanh';
+    renderAll();
+  }
+
+  function renderKho() {
+    const q = getSearch();
+    const list = state.kho.filter(k => {
+      const matchF = state.khoFilter === 'All' || k.Loai === state.khoFilter;
+      const matchQ = !q || k.TenSP.toLowerCase().includes(q) || k.MaSP.toLowerCase().includes(q);
+      return matchF && matchQ;
+    });
+
+    document.getElementById('khoTableBody').innerHTML = list.map(k => {
+      const isLow = k.Loai !== 'DichVu' && k.TonKho <= k.MucTonToiThieu;
+      return `
+        <tr>
+          <td><b>${k.MaSP}</b></td>
+          <td>${k.TenSP}</td>
+          <td><span class="badge b-gray">${k.Loai}</span></td>
+          <td>${money(k.GiaBan)}</td>
+          <td>${k.Loai === 'DichVu' ? '—' : `<span class="badge ${isLow ? 'b-red' : 'b-green'}">${k.TonKho}</span>`}</td>
+          <td>${k.Loai === 'DichVu' ? '' : `<button class="btn btn-sm" onclick="addStock('${k.MaSP}')">+5</button>`}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  function addStock(ma) {
+    const k = state.kho.find(x => x.MaSP === ma);
+    if (k) k.TonKho += 5;
+    renderAll();
+  }
+
+  function renderChamCong() {
+    const opts = [
+      { k: 'DiLam', label: 'Đi làm (1)', hs: 1 },
+      { k: 'NuaCa', label: 'Nửa ca (0.5)', hs: 0.5 },
+      { k: 'TangCa', label: 'Tăng ca (1.5)', hs: 1.5 },
+      { k: 'Nghi', label: 'Nghỉ (0)', hs: 0 }
+    ];
+
+    document.getElementById('chamCongList').innerHTML = state.tho.map(t => `
+      <div class="list-item" style="flex-direction:column; align-items:stretch;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b>${t.TenTho}</b> <span style="font-size:12px; color:var(--muted);">(${t.MaTho})</span>
+          </div>
+          <span class="badge b-blue">${t.HeSoCong} công</span>
+        </div>
+        <div class="att-group">
+          ${opts.map(o => `
+            <button class="att-btn ${t.TrangThaiCong === o.k ? 'selected-' + o.k : ''}"
+              onclick="setAttendance('${t.MaTho}','${o.k}',${o.hs})">${o.label}</button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('luongTableBody').innerHTML = state.tho.map(t => `
+      <tr>
+        <td><b>${t.TenTho}</b></td>
+        <td>${money(t.LuongNgay)}</td>
+        <td>${t.HeSoCong} công (${money(t.LuongNgay * t.HeSoCong)})</td>
+        <td>${money(t.TamUng)}</td>
+        <td>${t.GhiChu || '—'}</td>
+      </tr>
+    `).join('');
+  }
+
+  function setAttendance(maTho, st, hs) {
+    const t = state.tho.find(x => x.MaTho === maTho);
+    if (t) {
+      t.TrangThaiCong = st;
+      t.HeSoCong = hs;
+    }
+    renderChamCong();
+  }
+
+  // Modal helpers
+  function openModal() {
+    document.getElementById('fDichVu').innerHTML = state.kho.map(k => `<option value="${k.MaSP}">${k.TenSP} (${money(k.GiaBan)})</option>`).join('');
+    document.getElementById('fTho').innerHTML = state.tho.map(t => `<option value="${t.MaTho}">${t.TenTho}</option>`).join('');
+    autoFillPrice();
+    autoCalcNextKm();
+    document.getElementById('phieuModal').classList.add('open');
+  }
+  function closeModal() {
+    document.getElementById('phieuModal').classList.remove('open');
+  }
+  function autoCalcNextKm() {
+    const loai = document.getElementById('fLoaiXe').value;
+    const odo = Number(document.getElementById('fOdo').value || 0);
+    document.getElementById('fNextOdo').value = odo + (loai === 'Oto' ? 5000 : 2000);
+  }
+  function autoFillPrice() {
+    const sp = state.kho.find(k => k.MaSP === document.getElementById('fDichVu').value);
+    if (sp) document.getElementById('fTongTien').value = sp.GiaBan;
+  }
+  function createPhieu(e) {
+    e.preventDefault();
+    const id = 'P2612-' + String(state.phieu.length + 1).padStart(3, '0');
+    const maSP = document.getElementById('fDichVu').value;
+    const sp = state.kho.find(k => k.MaSP === maSP);
+    if (sp && sp.Loai !== 'DichVu' && sp.TonKho > 0) sp.TonKho -= 1;
+
+    state.phieu.unshift({
+      MaPhieu: id,
+      BienSo: document.getElementById('fBienSo').value.trim(),
+      LoaiXe: document.getElementById('fLoaiXe').value,
+      TenKhach: 'Khách vãng lai',
+      SDT: '',
+      SoKM_HienTai: Number(document.getElementById('fOdo').value || 0),
+      SoKM_NhacThayNhot: Number(document.getElementById('fNextOdo').value || 0),
+      Ngay_NhacThayNhot: '2027-03-23',
+      TongTien: Number(document.getElementById('fTongTien').value || 0),
+      TrangThai: document.getElementById('fTrangThai').value,
+      MaTho: document.getElementById('fTho').value
+    });
+
+    closeModal();
+    renderAll();
+    switchTab('phieu');
+  }
+
+  function renderAll() {
+    renderDashboard();
+    renderPhieu();
+    renderKho();
+    renderChamCong();
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
