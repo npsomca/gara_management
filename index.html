@@ -15,13 +15,11 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; min-height: 100vh; }
 
-    /* Login screen */
     .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
-    .login-card { width: 100%; max-width: 390px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(17,24,39,0.06); }
+    .login-card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(17,24,39,0.06); }
     .login-card h1 { font-size: 20px; margin-bottom: 4px; }
     .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 
-    /* Layout */
     .app { display: none; min-height: 100vh; }
     .app.active { display: flex; }
     .sidebar { display: none; width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 20; }
@@ -110,12 +108,13 @@
 <body>
   <div class="toast" id="toast"></div>
 
-  <!-- MÀN HÌNH ĐĂNG NHẬP -->
+  <!-- MÀN HÌNH ĐĂNG NHẬP & ĐĂNG KÝ DÙNG THỬ -->
   <div class="login-wrap" id="loginScreen">
     <div class="login-card">
       <h1>AutoCare Mini</h1>
-      <p>Đăng nhập để kết nối Google Sheet riêng của cơ sở.</p>
-      <form class="form-grid" onsubmit="handleLogin(event)">
+      <p id="authSubtitle">Đăng nhập để kết nối Google Sheet riêng của cơ sở.</p>
+
+      <form class="form-grid" id="formLogin" onsubmit="handleLogin(event)">
         <div>
           <label>Tài khoản (Username)</label>
           <input id="loginUser" required placeholder="VD: gara_minhphat" />
@@ -126,7 +125,36 @@
         </div>
         <div id="loginError" style="font-size:12px; color:var(--danger); display:none;"></div>
         <button class="btn btn-primary" id="btnLogin" type="submit" style="justify-content:center;">Đăng nhập</button>
+        <button type="button" class="btn" style="justify-content:center; color:var(--primary); border-color:var(--primary);" onclick="toggleAuthMode('register')">Đăng ký dùng thử 30 ngày</button>
         <button type="button" class="btn" style="justify-content:center;" onclick="enterDemoMode()">Vào chế độ Demo (không cần Sheet)</button>
+      </form>
+
+      <form class="form-grid" id="formRegister" style="display:none;" onsubmit="handleRegister(event)">
+        <div style="background:var(--primary-soft); color:var(--primary); font-size:12px; padding:10px; border-radius:9px;">
+          Tạo 1 file Google Sheet mới → bấm <b>Chia sẻ (Share)</b> quyền <b>Người chỉnh sửa (Editor)</b> cho email:<br/>
+          <b id="serviceEmailText">email-chay-apps-script@gmail.com</b>
+        </div>
+        <div>
+          <label>Tên tiệm / Gara *</label>
+          <input id="regShopName" required placeholder="VD: Tiệm Sửa Xe Anh Tuấn" />
+        </div>
+        <div>
+          <label>Link hoặc ID Google Sheet của bạn *</label>
+          <input id="regSheetUrl" required placeholder="https://docs.google.com/spreadsheets/d/..." />
+        </div>
+        <div class="form-row">
+          <div>
+            <label>Tài khoản (viết liền) *</label>
+            <input id="regUser" required placeholder="VD: anhtuan_gara" />
+          </div>
+          <div>
+            <label>Mật khẩu (≥ 6 ký tự) *</label>
+            <input id="regPass" type="password" minlength="6" required placeholder="••••••" />
+          </div>
+        </div>
+        <div id="regError" style="font-size:12px; color:var(--danger); display:none;"></div>
+        <button class="btn btn-primary" id="btnRegister" type="submit" style="justify-content:center;">Kích hoạt dùng thử 30 ngày</button>
+        <button type="button" class="btn" style="justify-content:center;" onclick="toggleAuthMode('login')">← Quay lại Đăng nhập</button>
       </form>
     </div>
   </div>
@@ -250,10 +278,8 @@
 
   <script>
     // DÁN URL WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO ĐÂY
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzzhSRWV2swXTP6J1XanNVmbqampJ84GOROxtwXwPXRIyREDpWx2dnpxoUVlfXdpulE/exec';
-  
-    //https://script.google.com/macros/s/AKfycbzzhSRWV2swXTP6J1XanNVmbqampJ84GOROxtwXwPXRIyREDpWx2dnpxoUVlfXdpulE/exec
-    
+    const API_URL = 'https://script.google.com/macros/s/DIEN_DEPLOYMENT_ID/exec';
+
     const state = {
       isDemo: false,
       token: sessionStorage.getItem('ac_token') || '',
@@ -279,7 +305,16 @@
       el.textContent = msg;
       el.style.display = 'block';
       clearTimeout(window._t);
-      window._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
+      window._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    function toggleAuthMode(mode) {
+      const isReg = mode === 'register';
+      document.getElementById('formLogin').style.display = isReg ? 'none' : 'grid';
+      document.getElementById('formRegister').style.display = isReg ? 'grid' : 'none';
+      document.getElementById('authSubtitle').textContent = isReg
+        ? 'Miễn phí 30 ngày — Dữ liệu nằm hoàn toàn trên Google Sheet của bạn.'
+        : 'Đăng nhập để kết nối Google Sheet riêng của cơ sở.';
     }
 
     async function apiCall(payload) {
@@ -325,6 +360,38 @@
       } finally {
         btn.disabled = false;
         btn.textContent = 'Đăng nhập';
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('regError');
+      const btn = document.getElementById('btnRegister');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Đang kiểm tra Sheet & khởi tạo...';
+
+      try {
+        const res = await apiCall({
+          action: 'registerTrial',
+          tenCoSo: document.getElementById('regShopName').value.trim(),
+          sheetUrl: document.getElementById('regSheetUrl').value.trim(),
+          username: document.getElementById('regUser').value.trim(),
+          password: document.getElementById('regPass').value
+        });
+        state.isDemo = false;
+        state.token = res.token;
+        state.shop = res.shop;
+        sessionStorage.setItem('ac_token', res.token);
+        showApp();
+        await loadInitData(false);
+        showToast('Đăng ký thành công! Hạn dùng thử: ' + res.shop.NgayHetHan);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kích hoạt dùng thử 30 ngày';
       }
     }
 
@@ -424,118 +491,17 @@
         return `<div class="list-item"><div><b>${p.MaPhieu}</b> — ${p.BienSo}<div style="font-size:12px;color:var(--muted);">${money(p.TongTien)}</div></div><span class="badge ${st.cls}">${st.text}</span></div>`;
       }).join('');
 
-      // Phiếu
       const pList = state.phieu.filter(p => (state.phieuFilter === 'All' || p.TrangThai === state.phieuFilter) && (!q || String(p.BienSo).toLowerCase().includes(q) || String(p.MaPhieu).toLowerCase().includes(q)));
       document.getElementById('phieuTableBody').innerHTML = pList.map(p => {
         const st = statusMap[p.TrangThai] || { text: p.TrangThai, cls: 'b-gray' };
         return `<tr><td><b>${p.MaPhieu}</b></td><td><span class="plate">${p.BienSo}</span></td><td>${Number(p.SoKM_HienTai||0).toLocaleString('vi-VN')} / <b>${Number(p.SoKM_NhacThayNhot||0).toLocaleString('vi-VN')}</b></td><td>${money(p.TongTien)}</td><td><span class="badge ${st.cls}">${st.text}</span></td></tr>`;
       }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Không có phiếu.</td></tr>';
 
-      // Kho
       const kList = state.kho.filter(k => (state.khoFilter === 'All' || k.Loai === state.khoFilter) && (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q)));
       document.getElementById('khoTableBody').innerHTML = kList.map(k => {
         const low = k.Loai !== 'DichVu' && Number(k.TonKho) <= Number(k.MucTonToiThieu);
         return `<tr><td><b>${k.MaSP}</b></td><td>${k.TenSP}</td><td><span class="badge b-gray">${k.Loai}</span></td><td>${money(k.GiaBan)}</td><td>${k.Loai === 'DichVu' ? '—' : `<span class="badge ${low ? 'b-red' : 'b-green'}">${k.TonKho}</span>`}</td></tr>`;
       }).join('');
 
-      // Chấm công
       const opts = [{ k: 'DiLam', l: 'Đi làm (1)', hs: 1 }, { k: 'NuaCa', l: 'Nửa ca (0.5)', hs: 0.5 }, { k: 'TangCa', l: 'Tăng ca (1.5)', hs: 1.5 }, { k: 'Nghi', l: 'Nghỉ (0)', hs: 0 }];
-      document.getElementById('chamCongList').innerHTML = state.tho.map(t => {
-        const cur = state.chamCongToday[t.MaTho] || { TrangThaiCong: 'DiLam', HeSoCong: 1, TamUng: 0 };
-        return `<div class="list-item" style="flex-direction:column;align-items:stretch;">
-          <div style="display:flex;justify-content:space-between;"><b>${t.TenTho}</b><span class="badge b-blue">${cur.HeSoCong} công</span></div>
-          <div class="att-group">${opts.map(o => `<button class="att-btn ${cur.TrangThaiCong === o.k ? 'selected-' + o.k : ''}" onclick="saveChamCong('${t.MaTho}','${t.TenTho}','${o.k}',${o.hs},${cur.TamUng||0})">${o.l}</button>`).join('')}</div>
-        </div>`;
-      }).join('');
-
-      document.getElementById('luongTableBody').innerHTML = state.tho.map(t => {
-        const cur = state.chamCongToday[t.MaTho] || { HeSoCong: 1, TamUng: 0 };
-        return `<tr><td><b>${t.TenTho}</b></td><td>${money(t.LuongNgay)}</td><td>${cur.HeSoCong}</td><td>${money(cur.TamUng)}</td></tr>`;
-      }).join('');
-    }
-
-    async function saveChamCong(maTho, tenTho, trangThai, heSo, tamUng) {
-      const today = new Date();
-      const ymd = today.toISOString().slice(0, 10);
-      const code = 'CC-' + ymd.replace(/-/g, '').slice(2) + '-' + maTho;
-      const record = { MaChamCong: code, Ngay: ymd, MaTho: maTho, TenTho: tenTho, TrangThaiCong: trangThai, HeSoCong: heSo, TamUng: tamUng };
-      state.chamCongToday[maTho] = record;
-      renderAll();
-
-      if (state.isDemo) return showToast('Đã lưu chấm công (Demo)');
-      try {
-        await apiCall({ action: 'upsertChamCong', token: state.token, record });
-        showToast('Đã lưu chấm công lên Sheet');
-      } catch (err) {
-        showToast('Lỗi lưu chấm công: ' + err.message);
-      }
-    }
-
-    function openModal() {
-      document.getElementById('fDichVu').innerHTML = state.kho.map(k => `<option value="${k.MaSP}" data-name="${k.TenSP}" data-price="${k.GiaBan}">${k.TenSP} (${money(k.GiaBan)})</option>`).join('');
-      document.getElementById('fTho').innerHTML = state.tho.map(t => `<option value="${t.MaTho}">${t.TenTho}</option>`).join('');
-      autoFillPrice(); autoCalcNextKm();
-      document.getElementById('phieuModal').classList.add('open');
-    }
-    function closeModal() { document.getElementById('phieuModal').classList.remove('open'); }
-    function autoCalcNextKm() {
-      const loai = document.getElementById('fLoaiXe').value;
-      const odo = Number(document.getElementById('fOdo').value || 0);
-      document.getElementById('fNextOdo').value = odo + (loai === 'Oto' ? 5000 : 2000);
-    }
-    function autoFillPrice() {
-      const opt = document.getElementById('fDichVu').selectedOptions[0];
-      if (opt) document.getElementById('fTongTien').value = opt.dataset.price || 0;
-    }
-
-    async function submitPhieu(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btnSavePhieu');
-      btn.disabled = true;
-
-      const now = new Date();
-      const maPhieu = 'P' + now.toISOString().slice(2, 10).replace(/-/g, '') + '-' + String(Math.floor(Math.random() * 900 + 100));
-      const opt = document.getElementById('fDichVu').selectedOptions[0];
-      const tongTien = Number(document.getElementById('fTongTien').value || 0);
-      const trangThai = document.getElementById('fTrangThai').value;
-      const maTho = document.getElementById('fTho').value;
-
-      const phieu = {
-        MaPhieu: maPhieu,
-        NgayGio: now.toISOString().replace('T', ' ').slice(0, 16),
-        BienSo: document.getElementById('fBienSo').value.trim().toUpperCase(),
-        SoKM_HienTai: Number(document.getElementById('fOdo').value || 0),
-        SoKM_NhacThayNhot: Number(document.getElementById('fNextOdo').value || 0),
-        TongTien: tongTien,
-        DaThanhToan: trangThai === 'HoanThanh' ? tongTien : 0,
-        TrangThai: trangThai,
-        MaThoChinh: maTho
-      };
-      const chiTiet = opt ? [{ MaChiTiet: maPhieu + '-1', MaPhieu: maPhieu, MaSP: opt.value, TenHangMuc: opt.dataset.name, SoLuong: 1, DonGia: tongTien, ThanhTien: tongTien, MaThoLam: maTho, HoaHongTho: 0 }] : [];
-
-      try {
-        if (!state.isDemo) {
-          await apiCall({ action: 'createPhieuSuaChua', token: state.token, phieu, chiTiet });
-          await loadInitData(false);
-        } else {
-          state.phieu.unshift(phieu);
-          renderAll();
-        }
-        closeModal();
-        switchTab('phieu');
-        showToast('Đã tạo phiếu ' + maPhieu);
-      } catch (err) {
-        showToast('Lỗi tạo phiếu: ' + err.message);
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    // Khởi động: nếu đã có token thì tự đồng bộ
-    if (state.token && !API_URL.includes('DIEN_DEPLOYMENT_ID')) {
-      showApp();
-      loadInitData(false);
-    }
-  </script>
-</body>
-</html>
+      document.get
