@@ -155,7 +155,7 @@
             <input id="regUser" required placeholder="VD: anhtuan_gara" />
           </div>
           <div>
-            <label>Mật khẩu (≥ 6 ký tự) *</label>
+            <label>Mật khẩu (ít nhất 6 ký tự) *</label>
             <input id="regPass" type="password" minlength="6" required placeholder="••••••" />
           </div>
         </div>
@@ -240,7 +240,7 @@
 
         <section class="page" id="page-chamcong">
           <div class="card"><div class="card-title"><span>👷 Chấm công nhanh hôm nay</span><span class="badge b-blue">Ghi thẳng Sheet</span></div><div id="chamCongList"></div></div>
-          <div class="card"><div class="card-title"><span>💰 Lương dự kiến (công hôm nay)</span></div><div class="table-wrap"><table><thead><tr><th>Thợ</th><th>Lương/ngày</th><th>Công</th><th>Tạm ứng</th></tr></thead><tbody id="luongTableBody"></tbody></table></div></div>
+          <div class="card"><div class="card-title"><span>💰 Lương dự kiến (công hôm nay)</span></div><div class="table-wrap"><table><thead><tr><th>Thợ</th><th>Lương/ngày</th><th>Công</th><th>Tạm ứng</th><th>Thành tiền</th></tr></thead><tbody id="luongTableBody"></tbody></table></div></div>
         </section>
       </div>
     </main>
@@ -305,6 +305,15 @@
       GhiNo: { text: 'Ghi nợ', cls: 'b-red' }
     };
     const titles = { dashboard: 'Tổng quan hôm nay', phieu: 'Phiếu sửa chữa & Nhắc nhớt', kho: 'Kho nhớt, Phụ tùng & Dịch vụ', chamcong: 'Chấm công & Tạm ứng thợ' };
+
+    function getVietnamDateYMD(date = new Date()) {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(date);
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -465,10 +474,14 @@
         state.tho = (res.data.DanhSachTho || []).filter(t => t.TrangThai !== 'DaNghi');
         state.phieu = res.data.PhieuSuaChua || [];
 
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getVietnamDateYMD();
         state.chamCongToday = {};
         (res.data.ChamCong || []).forEach(c => {
-          if (String(c.Ngay).slice(0, 10) === todayStr) {
+          const rawDay = String(c.Ngay || '').slice(0, 10);
+          const normDay = rawDay.includes('/')
+            ? rawDay.split('/').reverse().join('-')
+            : rawDay;
+          if (normDay === todayStr) {
             state.chamCongToday[c.MaTho] = c;
           }
         });
@@ -493,10 +506,10 @@
     document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
     function setPhieuFilter(val, el) {
-    state.phieuFilter = val;
-    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-    el.classList.add('active');
-    renderAll();
+      state.phieuFilter = val;
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      renderAll();
     }
     function setKhoFilter(val, el) {
       state.khoFilter = val;
@@ -537,8 +550,6 @@
         (state.khoFilter === 'All' || normLoai(k.Loai) === normLoai(state.khoFilter)) &&
         (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q))
       );
-     
-      //const kList = state.kho.filter(k => (state.khoFilter === 'All' || k.Loai === state.khoFilter) && (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q)));
       document.getElementById('khoTableBody').innerHTML = kList.map(k => {
         const low = k.Loai !== 'DichVu' && Number(k.TonKho) <= Number(k.MucTonToiThieu);
         return `<tr><td><b>${k.MaSP}</b></td><td>${k.TenSP}</td><td><span class="badge b-gray">${k.Loai}</span></td><td>${money(k.GiaBan)}</td><td>${k.Loai === 'DichVu' ? '—' : `<span class="badge ${low ? 'b-red' : 'b-green'}">${k.TonKho}</span>`}</td></tr>`;
@@ -555,13 +566,16 @@
 
       document.getElementById('luongTableBody').innerHTML = state.tho.map(t => {
         const cur = state.chamCongToday[t.MaTho] || { HeSoCong: 1, TamUng: 0 };
-        return `<tr><td><b>${t.TenTho}</b></td><td>${money(t.LuongNgay)}</td><td>${cur.HeSoCong}</td><td>${money(cur.TamUng)}</td></tr>`;
+        const luongNgay = Number(t.LuongNgay || 0);
+        const heSo = Number(cur.HeSoCong || 0);
+        const tamUng = Number(cur.TamUng || 0);
+        const thanhTien = Math.max(0, luongNgay * heSo - tamUng);
+        return `<tr><td><b>${t.TenTho}</b></td><td>${money(luongNgay)}</td><td>${heSo}</td><td>${money(tamUng)}</td><td><b>${money(thanhTien)}</b></td></tr>`;
       }).join('');
     }
 
     async function saveChamCong(maTho, tenTho, trangThai, heSo, tamUng) {
-      const today = new Date();
-      const ymd = today.toISOString().slice(0, 10);
+      const ymd = getVietnamDateYMD();
       const code = 'CC-' + ymd.replace(/-/g, '').slice(2) + '-' + maTho;
       const record = { MaChamCong: code, Ngay: ymd, MaTho: maTho, TenTho: tenTho, TrangThaiCong: trangThai, HeSoCong: heSo, TamUng: tamUng };
       state.chamCongToday[maTho] = record;
