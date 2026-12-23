@@ -492,8 +492,18 @@
     }
     document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
-    function setPhieuFilter(val, el) { state.phieuFilter = val; el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); renderPhieu(); }
-    function setKhoFilter(val, el) { state.khoFilter = val; el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); el.classList.add('active'); renderKho(); }
+    function setPhieuFilter(val, el) {
+    state.phieuFilter = val;
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderAll();
+    }
+    function setKhoFilter(val, el) {
+      state.khoFilter = val;
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      renderAll();
+    }
     const getSearch = () => document.getElementById('globalSearch').value.trim().toLowerCase();
 
     function renderAll() {
@@ -522,7 +532,13 @@
         return `<tr><td><b>${p.MaPhieu}</b></td><td><span class="plate">${p.BienSo}</span></td><td>${Number(p.SoKM_HienTai||0).toLocaleString('vi-VN')} / <b>${Number(p.SoKM_NhacThayNhot||0).toLocaleString('vi-VN')}</b></td><td>${money(p.TongTien)}</td><td><span class="badge ${st.cls}">${st.text}</span></td></tr>`;
       }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px;">Không có phiếu.</td></tr>';
 
-      const kList = state.kho.filter(k => (state.khoFilter === 'All' || k.Loai === state.khoFilter) && (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q)));
+      const normLoai = v => String(v || '').trim().toLowerCase();
+      const kList = state.kho.filter(k =>
+        (state.khoFilter === 'All' || normLoai(k.Loai) === normLoai(state.khoFilter)) &&
+        (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q))
+      );
+     
+      //const kList = state.kho.filter(k => (state.khoFilter === 'All' || k.Loai === state.khoFilter) && (!q || String(k.TenSP).toLowerCase().includes(q) || String(k.MaSP).toLowerCase().includes(q)));
       document.getElementById('khoTableBody').innerHTML = kList.map(k => {
         const low = k.Loai !== 'DichVu' && Number(k.TonKho) <= Number(k.MucTonToiThieu);
         return `<tr><td><b>${k.MaSP}</b></td><td>${k.TenSP}</td><td><span class="badge b-gray">${k.Loai}</span></td><td>${money(k.GiaBan)}</td><td>${k.Loai === 'DichVu' ? '—' : `<span class="badge ${low ? 'b-red' : 'b-green'}">${k.TonKho}</span>`}</td></tr>`;
